@@ -4,9 +4,11 @@ $Dir = Join-Path $Root 'data'
 $MMWEB_NOMAIN = $true
 . (Join-Path $Root 'collector.ps1')
 $script:calls = @()
-function Profiles { return @(@{ path = (Join-Path $Root 'prof/ana'); user = 'PC\ana' }) }
+function Profiles { return @(Get-ChildItem -LiteralPath (Join-Path $Root 'prof') -Directory | Sort-Object Name | ForEach-Object { @{ path = $_.FullName; user = 'PC\' + $_.Name } }) }
 function DnsLogState { return @{ enabled = $false; maxSize = 1052672 } }
 function DnsLogSet([bool]$e, [long]$s) { $script:calls += ('set ' + $e + ' ' + $s) }
+function DnsClear { $script:calls += 'clear' }
+function Native($block) { }
 function DnsMaxRecord { return [long]100 }
 function Ev($id, $name, $type, $status, $procId, $ago) { return [pscustomobject]@{ RecordId = $id; TimeCreated = [DateTime]::Now.AddSeconds(-$ago); ProcessId = $procId; Properties = @(@($name, $type, '', $status) | ForEach-Object { [pscustomobject]@{ Value = $_ } }) } }
 function DnsEvents([long]$after) {

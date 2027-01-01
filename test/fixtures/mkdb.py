@@ -38,5 +38,15 @@ if mode == '1':
     # a copy while the database is open (the WAL has the rows)
     print('wal', os.path.exists(os.path.join(ana, 'AppData/Roaming/Mozilla/Firefox/Profiles/abc.default-release/places.sqlite-wal')))
     os._exit(0)
+elif mode == '3':
+    # a user's own "History" made to attack the reader: "visits" is a view
+    path = os.path.join(root, 'eve', 'AppData/Local/Google/Chrome/User Data/Default/History')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    c = sqlite3.connect(path)
+    c.executescript("CREATE TABLE urls(id INTEGER PRIMARY KEY, url LONGVARCHAR, title LONGVARCHAR);"
+                    "CREATE TABLE v0(id INTEGER PRIMARY KEY, url INTEGER, visit_time INTEGER, transition INTEGER);"
+                    "CREATE VIEW visits AS SELECT * FROM v0;"
+                    "INSERT INTO urls VALUES (1, 'https://evil.example/', 'x'); INSERT INTO v0 VALUES (1, 1, 13443304742614677, 0);")
+    c.commit(); c.close()
 else:
     chromium(os.path.join(ana, 'AppData/Local/Google/Chrome/User Data/Default/History'), [(now - 5, 'https://www.hnb.hr/', 'HNB', 1)])

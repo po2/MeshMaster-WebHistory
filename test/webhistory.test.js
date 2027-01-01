@@ -65,11 +65,13 @@ test('agent scripts: no JS template pieces, parameters inside, the collector onl
     const results = agent.ctlScript({ action: 'results', since: '', max: 10 });
     assert.ok(!/\$\{|`/.test(agent.collectorScript()), 'no backticks or ${ in the PowerShell');
     assert.ok(setup.length > results.length + 10000, 'collector.ps1 is sent only with setup');
-    assert.ok(agent.collectorScript().indexOf('"winsqlite3.dll"') > 0);
-    assert.ok(agent.collectorScript('libsqlite3.so.0').indexOf('"libsqlite3.so.0"') > 0);
+    assert.match(agent.collectorScript(), /\$SqliteDll = 'winsqlite3\.dll'\s+if \(\$SqliteDll -eq 'winsqlite3\.dll'\) \{ \$SqliteDll = Join-Path \(\[Environment\]::SystemDirectory\) 'winsqlite3\.dll' \}/, 'by its full path from System32');
+    assert.ok(agent.collectorScript('libsqlite3.so.0').indexOf("$SqliteDll = 'libsqlite3.so.0'") > 0);
+    assert.match(agent.collectorScript(), /PRAGMA trusted_schema = OFF/);
     assert.ok(!/__[A-Z]+__/.test(setup) && !/__[A-Z]+__/.test(results), 'every placeholder filled');
-    // only SYSTEM and Administrators on the folder, our own task only
-    assert.match(setup, /icacls\.exe \$Dir \/inheritance:r \/grant:r '\*S-1-5-18:\(OI\)\(CI\)F' '\*S-1-5-32-544:\(OI\)\(CI\)F'/);
+    // only SYSTEM and Administrators on the folder and the one above it, our own task only
+    assert.match(setup, /SecureDir \(Split-Path -Parent \$Dir\) \$false\s+SecureDir \$Dir \$true/);
+    assert.ok(!/icacls|Remove-Item -Recurse/.test(setup), 'no tool that follows links');
     assert.match(agent.collectorScript(), /function RemoveTask[\s\S]*if \(-not \$f\.ours\) \{ return \(ForeignMsg/);
 });
 
@@ -170,6 +172,8 @@ test('start, copies of the data, stop, delete', async () => {
     await until(() => wh._internal.state().nodes['node//win1'].op.status !== 'running');
     const acts = sent.slice(-2).map((s) => s.params.action);
     assert.deepStrictEqual(acts, ['results', 'stop']);
+    assert.deepStrictEqual([sent[sent.length - 1].params.deleteData, sent[sent.length - 1].params.copiedUntil], [true, '2027-01-01T12:00:00.000Z'], 'the computer deletes its data only if the server has all of it');
+    assert.ok(wh._internal.state().nodes['node//win1'].cleaned);
     assert.strictEqual(wh._internal.readRows('node//win1').length, 12002);
     assert.strictEqual(get(plugin, { api: 'list' }).json().nodes.find((n) => n.id === 'node//win1').status, 'done');
     assert.strictEqual(post(plugin, { api: 'stop', id: 'node//win1' }).code, 400, 'already stopped');
@@ -198,7 +202,7 @@ test('automatic copies: every interval, and once after the end of the period', (
     delete n.op;
     n.until = now - min;
     assert.strictEqual(due(n, now), false, 'right after the end: the computer\'s last run first');
-    n.until = now - 3 * min; n.fetched = now - 6 * min;
+    n.until = now - 3 * min; n.fetched = now - 16 * min;
     assert.strictEqual(due(n, now), true);
     n.final = true;
     assert.strictEqual(due(n, now), false, 'after the last copy: no more');
@@ -317,4 +321,92 @@ test('browser: the menu item only for site administrators, and the panel flags o
     }
     assert.strictEqual(page({ siteadmin: 0xFFFFFFFF }).item.style.display, '');
     assert.strictEqual(page({ siteadmin: 0 }).item.removed, true);
+});
+
+test('the end of the period: the last copy, then nothing stays on the computer (again if it had something new)', async () => {
+    let finished = false, notCopied = 1;
+    const e = env(function (nodeid, p) {
+        if (p.action === 'results') return out({ rows: 0, more: false, state: finished ? { finished: '2027-01-01T00:00:00.000Z' } : {} });
+        if (p.action === 'stop') { if (notCopied-- > 0) return out({ notCopied: true }); return out({ deleted: true }); }
+        return out({});
+    }, { agents: { 'node//win1': {} } });
+    const { plugin, wh, sent } = e;
+    post(plugin, { api: 'start', nodeids: 'node//win1', until: new Date(Date.now() + 86400000).toISOString(), interval: '15' });
+    await until(() => wh._internal.state().nodes['node//win1'].op.status === 'done');
+    post(plugin, { api: 'refresh', id: 'node//win1' });
+    await until(() => wh._internal.state().nodes['node//win1'].op.status === 'done');
+    assert.ok(!sent.some((s) => s.params.action === 'stop'), 'not while the period runs');
+    finished = true;
+    post(plugin, { api: 'refresh', id: 'node//win1' });
+    await until(() => wh._internal.state().nodes['node//win1'].cleaned);
+    const n = wh._internal.state().nodes['node//win1'];
+    assert.strictEqual(n.final, true);
+    assert.deepStrictEqual(sent.slice(-4).map((s) => s.params.action), ['results', 'stop', 'results', 'stop'], 'new data on the computer: copied again first');
+    assert.strictEqual(n.op.action, 'cleanup');
+    const row = get(plugin, { api: 'list' }).json().nodes[0];
+    assert.strictEqual(row.status, 'done');
+    assert.ok(row.cleaned);
+    wh.stop();
+});
+
+test('rights: only the computers on which the user may run commands', async () => {
+    const e = env(() => out({}));
+    const { plugin, wh, webserver } = e;
+    const now = Date.now();
+    const st = wh._internal.state();
+    st.nodes['node//win1'] = { queue: [], name: 'A', meshid: 'mesh//office', from: now, until: now + 3600000, interval: 15, count: 0 };
+    st.nodes['node//win2'] = { queue: [], name: 'B', meshid: 'mesh//hr', from: now, until: now + 3600000, interval: 15, count: 0 };
+    fs.mkdirSync(path.dirname(wh._internal.rowsFile('node//win2')), { recursive: true });
+    fs.writeFileSync(wh._internal.rowsFile('node//win2'), JSON.stringify(visit(new Date(now).toISOString(), new Date(now).toISOString(), 'https://hr.hr/')) + '\n');
+    webserver.GetNodeRights = (user, meshid) => (meshid === 'mesh//hr' ? 0x00100000 : 0xFFFFFFFF);    // only "device details" there
+    assert.deepStrictEqual(get(plugin, { api: 'list' }).json().nodes.map((n) => n.name), ['A']);
+    assert.strictEqual(get(plugin, { api: 'data', ids: 'all' }).json().total, 0);
+    assert.strictEqual(get(plugin, { api: 'data', ids: 'node//win2' }).json().total, 0);
+    assert.strictEqual(post(plugin, { api: 'stop', id: 'node//win2' }).code, 404);
+    assert.strictEqual(post(plugin, { api: 'delete', id: 'node//win2' }).code, 404);
+    assert.strictEqual(wh._internal.readRows('node//win2').length, 1, 'not deleted');
+    // the device moved to a group where the user has rights: the agent's own group counts
+    webserver.wsagents['node//win2'] = { dbMeshKey: 'mesh//office' };
+    assert.deepStrictEqual(get(plugin, { api: 'list' }).json().nodes.map((n) => n.name).sort(), ['A', 'B']);
+    wh.stop();
+});
+
+test('rows from the computer: only known fields, checked and cut; a limit per computer', async () => {
+    let send = [];
+    const e = env((nodeid, p) => out({ rows: send.length, more: false }, send), { agents: { 'node//win1': {} } });
+    const { plugin, wh } = e;
+    const { cleanRow } = wh._internal;
+    const t = '2027-01-01T10:00:00.000Z';
+    assert.strictEqual(cleanRow(Object.assign(visit(t, t, 'javascript:alert(1)'), {})), null);
+    assert.strictEqual(cleanRow(visit(t, 'yesterday', 'https://a.hr/')), null);
+    assert.strictEqual(cleanRow(visit('x', t, 'https://a.hr/')), null);
+    assert.strictEqual(cleanRow(visit(t, t, 'https://a.hr/', 'u', 'opera')), null);
+    assert.strictEqual(cleanRow({ t, type: 'dns', d: '<b>x</b>', n: 1, from: t, to: t }), null);
+    assert.strictEqual(cleanRow({ t, type: 'other' }), null);
+    const v = cleanRow(Object.assign(visit(t, t, 'https://a.hr/' + 'x'.repeat(5000)), { title: 'a\u0000b'.repeat(400), evil: { big: 1 }, user: 7 }));
+    assert.deepStrictEqual(Object.keys(v), ['t', 'type', 'v', 'user', 'br', 'prof', 'url', 'title']);
+    assert.strictEqual(v.url.length, 2048);
+    assert.strictEqual(v.title.length, 512);
+    assert.ok(!/\u0000/.test(v.title));
+    assert.strictEqual(v.user, '');
+
+    post(plugin, { api: 'start', nodeids: 'node//win1', until: new Date(Date.now() + 86400000).toISOString(), interval: '15' });
+    await until(() => wh._internal.state().nodes['node//win1'].op.status === 'done');
+    send = [visit('2027-01-01T10:00:01.000Z', t, 'https://ok.hr/'), { t: '2027-01-01T10:00:02.000Z', type: 'visit', url: 'bad' }];
+    post(plugin, { api: 'refresh', id: 'node//win1' });
+    await until(() => wh._internal.state().nodes['node//win1'].op.status === 'done');
+    const n = wh._internal.state().nodes['node//win1'];
+    assert.strictEqual(wh._internal.readRows('node//win1').length, 1);
+    assert.strictEqual(n.lastT, '2027-01-01T10:00:02.000Z', 'a bad row is not asked for again');
+    // the limit: nothing more is kept, an error instead
+    fs.writeFileSync(wh._internal.rowsFile('node//win1'), '');
+    fs.truncateSync(wh._internal.rowsFile('node//win1'), 200 * 1024 * 1024);
+    send = [visit('2027-01-01T10:00:03.000Z', t, 'https://more.hr/')];
+    post(plugin, { api: 'refresh', id: 'node//win1' });
+    await until(() => n.op.status !== 'running');
+    assert.strictEqual(n.op.status, 'error');
+    assert.match(n.op.error, /ograničenje od 200 MB/);
+    assert.strictEqual(fs.statSync(wh._internal.rowsFile('node//win1')).size, 200 * 1024 * 1024);
+    fs.unlinkSync(wh._internal.rowsFile('node//win1'));
+    wh.stop();
 });

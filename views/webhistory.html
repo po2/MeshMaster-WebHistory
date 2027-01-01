@@ -211,7 +211,7 @@ var STATUS = {
     waiting: ['Čeka da se računalo spoji', 'warn'], planned: ['Zakazano', ''], active: ['Aktivno', 'ok'], ending: ['Završava (još zadnji dohvat)', 'ok'],
     done: ['Završeno', 'muted'], error: ['Greška', 'err'], deleting: ['Briše se (čeka da se računalo spoji)', 'warn']
 };
-var OPS = { setup: 'pokretanje', results: 'dohvat podataka', stop: 'zaustavljanje', delete: 'brisanje' };
+var OPS = { setup: 'pokretanje', results: 'dohvat podataka', stop: 'zaustavljanje', delete: 'brisanje', cleanup: 'brisanje podataka s računala' };
 
 function esc(s) { if (s == null) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function when(t) { return t ? new Date(t).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
@@ -282,7 +282,8 @@ function renderList() {
         var count = n.count + (((n.remoteCount != null) && n.remoteCount > 0) ? '<div class="muted small" title="Zapisa na računalu (čuvaju se do ' + cfg.keepDays + ' dana)">na računalu: ' + n.remoteCount + '</div>' : '');
         var acts = '';
         if (n.count > 0) acts += '<a class="act" onclick="showNode(' + i + ')">Prikaži</a>';
-        if (n.status !== 'deleting') acts += '<a class="act" onclick="act(' + i + ',\'refresh\')" title="Dohvati nove podatke s računala sada">Dohvati</a>';
+        if ((n.status !== 'deleting') && !n.cleaned) acts += '<a class="act" onclick="act(' + i + ',\'refresh\')" title="Dohvati nove podatke s računala sada">Dohvati</a>';
+        if (n.cleaned) extra.push('<span class="muted">sve preuzeto, podaci na računalu obrisani</span>');
         if ((n.status === 'active') || (n.status === 'planned') || (n.status === 'waiting') || (n.status === 'ending')) acts += '<a class="act" onclick="act(' + i + ',\'stop\')" title="Zaustavi praćenje (podaci ostaju)">Zaustavi</a>';
         if (n.status !== 'deleting') acts += '<a class="act err" onclick="act(' + i + ',\'delete\')" title="Zaustavi i obriši podatke na serveru i na računalu">Obriši</a>';
         h += '<tr><td class="nw"><span class="dot ' + (n.online ? 'on' : 'off') + '" title="' + (n.online ? 'online' : 'offline') + '">●</span>' + esc(n.name) + '</td><td>' + esc(n.mesh) + '</td>'
@@ -294,7 +295,7 @@ function renderList() {
 }
 function NOTE() {
     return '<p class="note muted small">Na svakom računalu zakazani zadatak (kao SYSTEM) svakih nekoliko minuta čita povijest preglednika Chrome, Edge i Firefox svih Windows korisnika i, ako je odabrano, DNS upite Windowsa. '
-        + 'Podaci čekaju na računalu dok ih server ne preuzme (kad je računalo online). Na kraju razdoblja zadatak se sam briše. Na serveru se podaci čuvaju ' + cfg.keepDays + ' dana, a zatim se automatski brišu. '
+        + 'Podaci čekaju na računalu dok ih server ne preuzme (kad je računalo online). Na kraju razdoblja zadatak se sam briše, a kad server preuzme sve, podaci se brišu i s računala. Na serveru se podaci čuvaju ' + cfg.keepDays + ' dana, a zatim se automatski brišu. '
         + 'Svaki pregled podataka zapisuje se u događaje uređaja. Stranice otvorene u privatnom (incognito) prozoru ne ostaju u povijesti preglednika; njihove domene vide se samo u DNS upitima.</p>';
 }
 

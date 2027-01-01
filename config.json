@@ -1,7 +1,7 @@
 {
   "name": "Mesh Master - Web History",
   "shortName": "meshmasterweb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "po2",
   "description": "Praćenje posjećenih web stranica na odabranim Windows računalima u odabranom razdoblju (povijest preglednika Chrome, Edge, Firefox i DNS upiti). Samo za administratore servera.",
   "hasAdminPanel": true,

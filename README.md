@@ -23,14 +23,18 @@ Stranice otvorene u privatnom (incognito) prozoru ne ostaju u povijesti pregledn
 1. Na stranici **Posjećene web stranice** (ikona globusa u lijevom izborniku) kliknite **Novo praćenje**.
    Odaberite računala (grupa, pretraga, kvačice), razdoblje **od – do** (najdulje 90 dana), koliko često se čita (zadano svakih 15 minuta)
    i treba li i DNS upite.
-2. Na svakom računalu plugin napravi mapu `C:\ProgramData\MeshMaster\webhistory` (prava imaju samo SYSTEM i Administratori) i zakazani
-   zadatak **\MeshMaster WebHistory** koji se pokreće kao SYSTEM.
+2. Na svakom računalu plugin napravi mapu `C:\ProgramData\MeshMaster\webhistory` i zakazani zadatak **\MeshMaster WebHistory**
+   koji se pokreće kao SYSTEM. Mapa i `C:\ProgramData\MeshMaster` iznad nje smiju pripadati samo SYSTEM-u ili Administratorima,
+   ne smiju biti poveznice i samo oni imaju prava na njih; ako to nije tako (npr. mapu je unaprijed napravio običan korisnik),
+   praćenje se ne pokreće i javlja se zašto.
    Zadatak u svakom krugu kopira baze povijesti preglednika (preglednik ih drži otvorene) i čita samo nove posjete
-   (SQLite koji je dio Windowsa, `winsqlite3.dll`). Ništa se ne instalira.
+   (SQLite koji je dio Windowsa, `winsqlite3.dll` iz System32). Baze su u profilima korisnika, pa se čitaju kao nepouzdane:
+   bez funkcija iz sheme, bez zapisivanja i samo ako su tablice prave tablice. Ništa se ne instalira.
 3. Podaci čekaju na računalu dok ih server ne preuzme: server ih kopira svakih nekoliko minuta dok je računalo online,
    te još jednom na kraju razdoblja. Računalo koje je bilo offline pošalje sve kad se spoji.
    Ako je računalo offline kad se praćenje pokreće, pokrenut će se kad se spoji.
-4. Na kraju razdoblja zadatak se sam briše, a DNS zapisnik se vraća kako je bio. **Zaustavi** to radi odmah, a podaci ostaju.
+4. Na kraju razdoblja zadatak se sam briše, a DNS zapisnik se vraća kako je bio (ako je prije bio isključen, i očisti se).
+   Kad server preuzme sve, podaci se brišu i s računala. **Zaustavi** to radi odmah, a podaci na serveru ostaju.
    **Obriši** zaustavlja praćenje i briše podatke na serveru i na računalu.
    Plugin briše samo svoj zadatak: ako u Task Scheduleru postoji tuđi zadatak istog imena, ne dira ga i javlja to.
 
@@ -56,13 +60,14 @@ pregled najviše jednom u 15 minuta po korisniku i računalu, a svako preuzimanj
 
 - Na serveru: `meshcentral-data/meshmaster-webhistory.json` (računala i stanje) i `meshcentral-data/meshmaster-webhistory/` (podaci).
   Podaci stariji od **30 dana** (prema vremenu posjete) brišu se automatski.
-- Na računalu: podaci se čuvaju dok ih server ne preuzme, najdulje 35 dana.
+- Na računalu: podaci se čuvaju dok ih server ne preuzme (najdulje 35 dana); nakon zadnjeg dohvata brišu se.
+- Server sprema samo poznata polja, provjerenog oblika i ograničene duljine, najviše 200 MB po računalu.
 
 ## Uvjeti
 
 - Windows 10 / 11 ili Windows Server 2016 i noviji (za povijest preglednika treba `winsqlite3.dll`). Računala s drugim sustavima
   ne nude se za odabir.
-- Za pokretanje praćenja administrator treba imati pravo pokretanja naredbi na računalu.
+- Administrator servera vidi i pokreće praćenje samo na računalima na kojima smije pokretati naredbe (grupa uređaja ili prava na uređaj).
 
 ## Instalacija
 

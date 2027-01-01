@@ -1,5 +1,15 @@
 # Promjene
 
+## 0.1.1
+
+Sigurnosni ispravci.
+
+- **Mapa na računalu:** `C:\ProgramData\MeshMaster` i `webhistory` smiju pripadati samo SYSTEM-u ili Administratorima, ne smiju biti poveznice (junction / simbolička veza) i samo oni imaju prava na njih. Prije je običan korisnik mogao unaprijed napraviti mapu `C:\ProgramData\MeshMaster` i podmetnuti skriptu koju zadatak pokreće kao SYSTEM. Ako mapa nije ispravna, praćenje se ne pokreće i javlja se zašto. Brisanje mape nikad ne slijedi poveznice.
+- **Baze preglednika** čitaju se kao nepouzdane (SQLite: bez funkcija iz sheme, ništa se ne zapisuje, provjera stranica), samo ako su tablice prave tablice, a `winsqlite3.dll` se učitava s punom putanjom iz System32.
+- **Prava po računalu:** administrator servera vidi, zaustavlja i briše samo računala na kojima smije pokretati naredbe (grupa uređaja ili prava na uređaj).
+- **Ništa ne ostaje na računalu:** nakon zadnjeg dohvata (kraj razdoblja ili Zaustavi) podaci se brišu i s računala, ali tek kad ih server ima sve. Ako je DNS zapisnik prije bio isključen, na kraju se i očisti.
+- **Podaci s računala se provjeravaju:** server sprema samo poznata polja, provjerenog oblika i ograničene duljine, najviše 200 MB po računalu.
+
 ## 0.1.0
 
 Prva verzija.
