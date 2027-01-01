@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8" />
+<title>Mesh Master - Web History</title>
+<script>
+"use strict";
+// The look comes from the MeshCentral page around this one: its style sheets (including the selected theme and any
+// custom CSS), light/dark mode and background are copied here, and again whenever they change.
+(function () {
+    var p, doc;
+    try { p = window.parent; if ((p === window) || !p.document.getElementById('p43iframe')) return; doc = p.document; } catch (ex) { return; }
+    var root = document.documentElement, skip = /\/(ol|ol3-contextmenu|xterm|flatpickr|select2[^\/]*?)(\.min)?\.css/i;
+    var links = [], anchor = document.currentScript;
+
+    function background() {
+        var frame = p.document.getElementById('p43iframe');
+        root.style.setProperty('--page-color', p.getComputedStyle(frame).color);
+        for (var e = frame; e; e = e.parentElement) {
+            var c = p.getComputedStyle(e).backgroundColor;
+            if (c && (c !== 'transparent') && !/^rgba\(.*,\s*0\)$/.test(c)) { root.style.setProperty('--page-bg', c); return; }
+        }
+    }
+    function show() { root.style.visibility = ''; }
+    function loaded() { background(); if (links.every(function (l) { return l.done; })) show(); }
+    function sync() {
+        var mode = doc.documentElement.getAttribute('data-bs-theme');
+        if (mode) root.setAttribute('data-bs-theme', mode); else root.removeAttribute('data-bs-theme');
+        if (document.body) document.body.classList.toggle('night', doc.body.classList.contains('night'));
+        var from = [].filter.call(doc.querySelectorAll('link[rel~="stylesheet"]'), function (l) { return l.href && !skip.test(l.href); });
+        while (links.length > from.length) links.pop().remove();
+        from.forEach(function (l, i) {
+            var mine = links[i];
+            if (!mine) {
+                mine = links[i] = document.createElement('link');
+                mine.rel = 'stylesheet';
+                mine.onload = mine.onerror = function () { mine.done = true; loaded(); };
+                anchor.parentNode.insertBefore(mine, anchor);   // before this page's own <style>
+            }
+            if (mine.href !== l.href) { mine.done = false; mine.href = l.href; }
+        });
+        background();
+    }
+
+    // MeshCentral makes the panel's frame lower than the space there is: use all of it, down to the footer or the
+    // bottom of the window. Never more than that, so MeshCentral's page does not get a scroll bar of its own.
+    var frame = doc.getElementById('p43iframe'), own = null, fitted = null;
+    function fit() {
+        var s = frame.style, html = doc.documentElement;
+        if (s.height !== fitted) own = { height: s.height, maxHeight: s.maxHeight };      // (re)set by MeshCentral
+        if (!frame.offsetParent) return;        // panel not shown
+        var top = frame.getBoundingClientRect().top;
+        s.display = 'block';        // inline, it would leave a few pixels below for text
+        s.maxHeight = 'none';
+        // down to the bottom of the window first, then only as far as the layout around it has room
+        s.height = Math.max(html.clientHeight - top, 0) + 'px';
+        var bottom = html.clientHeight;
+        ['column_l', 'footer'].forEach(function (id) {
+            var e = doc.getElementById(id), r = (e && e.offsetHeight) ? e.getBoundingClientRect() : null;
+            if (r) bottom = Math.min(bottom, (id === 'footer') ? r.top : r.bottom);
+        });
+        var h = Math.floor(bottom - top - 4);
+        s.height = Math.max(h, 0) + 'px';
+        h -= Math.max(html.scrollHeight - html.clientHeight, 0);       // what is below the frame has to fit too
+        if (h >= 150) { s.height = h + 'px'; fitted = s.height; }
+        else { s.height = own.height; s.maxHeight = own.maxHeight; fitted = null; }      // very low window
+        styles.takeRecords();       // these changes are ours
+    }
+    var sizes = new p.ResizeObserver(fit), styles = new p.MutationObserver(fit);
+    [doc.getElementById('p43'), doc.getElementById('column_l'), doc.getElementById('footer')].forEach(function (e) { if (e) sizes.observe(e); });
+    styles.observe(frame, { attributes: true, attributeFilter: ['style'] });
+    p.addEventListener('resize', fit);
+    fit();
+
+    root.style.visibility = 'hidden';       // no flash of the unstyled page
+    setTimeout(show, 1500);
+    sync();
+    document.addEventListener('DOMContentLoaded', sync);
+    var watch = new p.MutationObserver(sync);
+    watch.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+    watch.observe(doc.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    watch.observe(doc.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+    doc.addEventListener('load', background, true);     // the page's own style sheet arrived after the copy here
+    window.addEventListener('pagehide', function () {
+        watch.disconnect(); sizes.disconnect(); styles.disconnect();
+        doc.removeEventListener('load', background, true);
+        p.removeEventListener('resize', fit);
+        // another plugin's page gets the frame as MeshCentral made it
+        if (own && (frame.style.height === fitted)) { frame.style.height = own.height; frame.style.maxHeight = own.maxHeight; frame.style.display = ''; }
+    });
+})();
+</script>
+<style>
+    /* Only the layout and what MeshCentral's style sheets do not have */
+    html, body { height: 100%; }
+    body { margin: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--page-bg, #fff) !important; }
+    html:not([data-bs-theme]) body { color: var(--page-color, #222); }     /* classic UI */
+    body:not(.framed) { padding: 8px; box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    h2 { font-size: 20px; margin: 4px 0 10px; }
+    .framed h2 { display: none; }
+    html[data-bs-theme] body { font-size: 13px; }
+    /* tabs: Bootstrap's in the newer UI, the same shape drawn here in the classic one */
+    .nav-tabs { flex: none; display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 8px; padding: 0 4px; }
+    html:not([data-bs-theme]) .nav-tabs { border-bottom: 1px solid rgba(128, 128, 128, .5); font-size: 13px; }
+    html:not([data-bs-theme]) .nav-tabs a { display: block; padding: 6px 14px; margin-bottom: -1px; border: 1px solid transparent; border-radius: 4px 4px 0 0; color: inherit; text-decoration: none; }
+    html:not([data-bs-theme]) .nav-tabs a.active { border-color: rgba(128, 128, 128, .5) rgba(128, 128, 128, .5) var(--page-bg, #fff); background: var(--page-bg, #fff); font-weight: bold; }
+    .nav-tabs a { cursor: pointer; }
+    .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .pane[hidden] { display: none; }
+    .style14.tools { height: auto; width: auto; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px; }
+    .tools label { margin: 0 4px; white-space: nowrap; }
+    .tools select, .tools input[type=search], .tools input[type=datetime-local] { width: auto; max-width: 100%; display: inline-block; }
+    .count { margin-left: auto; padding-right: 4px; }
+    .scroll { flex: 1; min-height: 0; overflow: auto; }
+    table.list { border-collapse: separate; border-spacing: 0; width: 100%; margin: 0; }
+    table.list th, table.list td { text-align: left; vertical-align: top; padding: 4px 6px; }
+    table.list th { position: sticky; top: 0; z-index: 1; box-shadow: 0 -2px 0 var(--page-bg, #fff); white-space: nowrap; }
+    table.list:not(.bs) th, table.list:not(.bs) td { border-bottom: 1px solid rgba(128, 128, 128, .4); }
+    table.list:not(.bs) th { background: var(--page-bg, #fff); color: gray; }
+    table.list:not(.bs) tr:hover td { background: rgba(128, 128, 128, .15); }
+    table.list td.n, table.list th.n { text-align: right; white-space: nowrap; }
+    td.url { max-width: 520px; word-break: break-all; }
+    td.title { max-width: 360px; }
+    td.nw, th.nw { white-space: nowrap; }
+    .muted { opacity: .65; }
+    .err { color: #dc3545; }
+    .warn { color: #d08000; }
+    .ok { color: #198754; }
+    .note { margin: 8px; }
+    .dot { font-size: 11px; margin-right: 4px; }
+    .dot.on { color: #198754; }
+    .dot.off { color: #999; }
+    a.act { cursor: pointer; margin-right: 10px; white-space: nowrap; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid rgba(128, 128, 128, .6); border-radius: 10px; }
+    .chip a { cursor: pointer; text-decoration: none; font-weight: bold; }
+    /* the form of a new monitoring */
+    #form { flex: none; margin: 0 4px 8px; padding: 8px 10px; border: 1px solid rgba(128, 128, 128, .5); border-radius: 4px; }
+    #form[hidden] { display: none; }
+    #form .row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+    #pcs { max-height: 180px; overflow: auto; border: 1px solid rgba(128, 128, 128, .5); border-radius: 4px; padding: 4px 6px; margin: 4px 0; columns: 3 220px; }
+    #pcs label { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .small { font-size: 12px; }
+    mark { background: #ffe066 !important; color: #000 !important; padding: 0 !important; }
+</style>
+</head>
+<body>
+<h2>Posjećene web stranice</h2>
+<ul class="nav nav-tabs" id="tabs" role="tablist">
+    <li class="nav-item"><a class="nav-link active" data-tab="pcs" onclick="tab('pcs')">Praćenje</a></li>
+    <li class="nav-item"><a class="nav-link" data-tab="visits" onclick="tab('visits')">Posjete</a></li>
+    <li class="nav-item"><a class="nav-link" data-tab="domains" onclick="tab('domains')">Domene</a></li>
+    <li class="nav-item"><a class="nav-link" data-tab="dns" onclick="tab('dns')">DNS upiti</a></li>
+</ul>
+
+<!-- ============ the computers being monitored -->
+<div class="pane" id="pane-pcs">
+    <div class="tools style14">
+        <input type="button" class="btn btn-primary btn-sm" value="Novo praćenje" onclick="showForm(true)" />
+        <input type="button" class="btn btn-secondary btn-sm" value="Osvježi" onclick="loadList()" />
+        <span class="count muted" id="listInfo"></span>
+    </div>
+    <div id="form" hidden>
+        <div class="row2"><b>Računala</b> <span class="muted small">(samo Windows računala na kojima smijete pokretati naredbe)</span></div>
+        <div class="row2">
+            <label>Grupa <select id="grp" class="form-select form-select-sm" onchange="renderPcs()"><option value="*">Sve grupe</option></select></label>
+            <label>Traži <input id="pcSearch" type="search" class="form-control form-control-sm" placeholder="ime računala" oninput="renderPcs()" /></label>
+            <a class="act" onclick="checkAll(true)">označi sve</a><a class="act" onclick="checkAll(false)">odznači sve</a>
+            <span class="muted" id="picked"></span>
+        </div>
+        <div id="pcs" class="muted">Učitavam...</div>
+        <div class="row2">
+            <label>Od <input id="from" type="datetime-local" class="form-control form-control-sm" /></label>
+            <label>Do <input id="until" type="datetime-local" class="form-control form-control-sm" /></label>
+            <label>Čitanje <select id="interval" class="form-select form-select-sm"></select></label>
+            <label title="Domene koje računalo otvara, i izvan preglednika (i s privatnim prozorima). Za to razdoblje uključuje se Windows zapisnik DNS Client; na kraju se vraća kako je bio."><input id="dns" type="checkbox" class="form-check-input" checked /> i DNS upiti</label>
+        </div>
+        <div class="row2">
+            <input type="button" class="btn btn-primary btn-sm" id="startBtn" value="Pokreni praćenje" onclick="startMonitoring()" />
+            <input type="button" class="btn btn-secondary btn-sm" value="Odustani" onclick="showForm(false)" />
+            <span id="formMsg"></span>
+        </div>
+        <div class="muted small" id="formNote"></div>
+    </div>
+    <div class="scroll" id="list"><p class="note muted">Učitavam...</p></div>
+</div>
+
+<!-- ============ visits / domains / DNS queries (one filter bar) -->
+<div class="pane" id="pane-data" hidden>
+    <div class="tools style14">
+        <select id="fNode" class="form-select form-select-sm" onchange="loadData()" title="Računalo"></select>
+        <select id="fUser" class="form-select form-select-sm" onchange="loadData()" title="Windows korisnik"><option value="">Svi korisnici</option></select>
+        <select id="fBr" class="form-select form-select-sm" onchange="loadData()" title="Preglednik"><option value="">Svi preglednici</option><option value="chrome">Chrome</option><option value="edge">Edge</option><option value="firefox">Firefox</option></select>
+        <label>Od <input id="fFrom" type="datetime-local" class="form-control form-control-sm" onchange="loadData()" /></label>
+        <label>Do <input id="fTo" type="datetime-local" class="form-control form-control-sm" onchange="loadData()" /></label>
+        <input id="fQ" type="search" class="form-control form-control-sm" placeholder="Traži u adresi i naslovu" oninput="later()" style="width:220px" />
+        <span id="fDomain"></span>
+        <input type="button" class="btn btn-primary btn-sm" value="Preuzmi CSV" onclick="downloadCsv()" />
+        <input type="button" class="btn btn-secondary btn-sm" value="Osvježi" onclick="loadData()" />
+        <span class="count muted" id="dataInfo"></span>
+    </div>
+    <div class="scroll" id="data"></div>
+</div>
+
+<script>
+"use strict";
+var BASE = 'pluginadmin.ashx?pin=meshmasterweb';
+var cfg = { keepDays: 30, maxDays: 90, maxPastDays: 30, intervals: [15] };
+var list = [], pcs = [], checked = {}, current = 'pcs', domain = '', listTimer = null, typing = null;
+var BR = { chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox' };
+var STATUS = {
+    waiting: ['Čeka da se računalo spoji', 'warn'], planned: ['Zakazano', ''], active: ['Aktivno', 'ok'], ending: ['Završava (još zadnji dohvat)', 'ok'],
+    done: ['Završeno', 'muted'], error: ['Greška', 'err'], deleting: ['Briše se (čeka da se računalo spoji)', 'warn']
+};
+var OPS = { setup: 'pokretanje', results: 'dohvat podataka', stop: 'zaustavljanje', delete: 'brisanje' };
+
+function esc(s) { if (s == null) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function when(t) { return t ? new Date(t).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+function ago(t) {
+    if (!t) return '';
+    var s = Math.round((Date.now() - t) / 1000);
+    if (s < 60) return 'upravo';
+    if (s < 3600) return 'prije ' + Math.round(s / 60) + ' min';
+    if (s < 86400) return 'prije ' + Math.round(s / 3600) + ' h';
+    return when(t);
+}
+// <input type="datetime-local"> works in local time
+function localValue(t) { var d = new Date(t - new Date(t).getTimezoneOffset() * 60000); return d.toISOString().substring(0, 16); }
+function fromLocal(v) { if (!v) return ''; var t = new Date(v).getTime(); return isNaN(t) ? '' : new Date(t).toISOString(); }
+function bs() { return document.documentElement.hasAttribute('data-bs-theme') ? ' table table-hover bs' : ''; }
+function get(q) { return fetch(BASE + '&' + q, { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+function post(params) {
+    return fetch(BASE, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-MeshMasterWeb': '1' }, body: new URLSearchParams(params).toString() })
+        .then(function (r) { return r.json(); });
+}
+
+function tab(t) {
+    current = t;
+    var links = document.querySelectorAll('#tabs a');
+    for (var i = 0; i < links.length; i++) { var on = links[i].getAttribute('data-tab') === t; links[i].classList.toggle('active', on); links[i].setAttribute('aria-selected', String(on)); }
+    document.getElementById('pane-pcs').hidden = (t !== 'pcs');
+    document.getElementById('pane-data').hidden = (t === 'pcs');
+    document.getElementById('fQ').placeholder = (t === 'dns') ? 'Traži domenu ili program' : (t === 'domains') ? 'Traži domenu, adresu ili naslov' : 'Traži u adresi i naslovu';
+    var dnsOnly = (t === 'dns');
+    document.getElementById('fUser').style.display = dnsOnly ? 'none' : '';
+    document.getElementById('fBr').style.display = dnsOnly ? 'none' : '';
+    try { sessionStorage.setItem('meshmasterwebTab', t); } catch (ex) { }
+    if (t === 'pcs') loadList(); else loadData();
+}
+
+// ------------------------------------------------------------------ the computers being monitored
+
+function loadList() {
+    clearTimeout(listTimer);
+    return get('api=list').then(function (d) {
+        if (d.error) { document.getElementById('list').innerHTML = '<p class="note err">' + esc(d.error) + '</p>'; return; }
+        cfg = d; list = d.nodes || [];
+        renderList();
+        fillNodeFilter();
+        // again soon while something is running on a computer, else every minute
+        var busy = list.some(function (n) { return n.op && n.op.status === 'running'; });
+        if (current === 'pcs') listTimer = setTimeout(loadList, busy ? 4000 : 60000);
+    }).catch(function (e) { document.getElementById('list').innerHTML = '<p class="note err">Greška: ' + esc(e) + '</p>'; });
+}
+
+function renderList() {
+    document.getElementById('listInfo').textContent = list.length ? list.filter(function (n) { return n.status === 'active'; }).length + ' aktivno, ukupno ' + list.length + ' računala' : '';
+    if (list.length === 0) {
+        document.getElementById('list').innerHTML = '<p class="note muted">Još se ne prati nijedno računalo. Kliknite „Novo praćenje“.</p>' + NOTE();
+        return;
+    }
+    var h = '<table class="list' + bs() + '"><thead><tr><th>Računalo</th><th>Grupa</th><th>Stanje</th><th>Razdoblje</th><th class="nw">Zadnje čitanje</th><th class="nw">Zadnji dohvat</th><th class="n">Zapisa</th><th>Pokrenuo</th><th></th></tr></thead><tbody>';
+    list.forEach(function (n, i) {
+        var st = STATUS[n.status] || [n.status, ''], extra = [];
+        if (n.op && n.op.status === 'running') extra.push('<span class="muted">u tijeku: ' + esc(OPS[n.op.action] || n.op.action) + '...</span>');
+        else if (n.op && n.op.status === 'error') extra.push('<span class="err">' + esc((OPS[n.op.action] || n.op.action) + ': ' + n.op.error) + '</span>');
+        else if (n.op && n.op.status === 'queued' && n.status !== 'waiting' && n.status !== 'deleting') extra.push('<span class="warn">' + esc((OPS[n.op.action] || n.op.action) + ' čeka da se računalo spoji') + '</span>');
+        if (n.op && n.op.warnings && n.op.warnings.length) n.op.warnings.forEach(function (w) { extra.push('<span class="warn">' + esc(w) + '</span>'); });
+        if (n.lastError && (n.status !== 'done')) extra.push('<span class="err" title="Greška pri zadnjem čitanju na računalu">' + esc(n.lastError) + '</span>');
+        if (n.task && n.task.exists && !n.task.ours) extra.push('<span class="err">U Task Scheduleru je tuđi zadatak istog imena.</span>');
+        var src = (n.sources || []).map(function (s) { return (BR[s.br] || s.br) + ' (' + s.user + ')'; });
+        var period = when(n.from) + ' – ' + when(n.until) + '<div class="muted small">čitanje svakih ' + n.interval + ' min' + (n.dns ? ', i DNS' : '') + '</div>';
+        var count = n.count + (((n.remoteCount != null) && n.remoteCount > 0) ? '<div class="muted small" title="Zapisa na računalu (čuvaju se do ' + cfg.keepDays + ' dana)">na računalu: ' + n.remoteCount + '</div>' : '');
+        var acts = '';
+        if (n.count > 0) acts += '<a class="act" onclick="showNode(' + i + ')">Prikaži</a>';
+        if (n.status !== 'deleting') acts += '<a class="act" onclick="act(' + i + ',\'refresh\')" title="Dohvati nove podatke s računala sada">Dohvati</a>';
+        if ((n.status === 'active') || (n.status === 'planned') || (n.status === 'waiting') || (n.status === 'ending')) acts += '<a class="act" onclick="act(' + i + ',\'stop\')" title="Zaustavi praćenje (podaci ostaju)">Zaustavi</a>';
+        if (n.status !== 'deleting') acts += '<a class="act err" onclick="act(' + i + ',\'delete\')" title="Zaustavi i obriši podatke na serveru i na računalu">Obriši</a>';
+        h += '<tr><td class="nw"><span class="dot ' + (n.online ? 'on' : 'off') + '" title="' + (n.online ? 'online' : 'offline') + '">●</span>' + esc(n.name) + '</td><td>' + esc(n.mesh) + '</td>'
+            + '<td><span class="' + st[1] + '">' + esc(st[0]) + '</span>' + (extra.length ? '<div class="small">' + extra.join('<br>') + '</div>' : '') + (src.length ? '<div class="muted small" title="Preglednici koji su pročitani">' + esc(src.join(', ')) + '</div>' : '') + '</td>'
+            + '<td class="nw">' + period + '</td><td class="nw">' + esc(ago(n.lastRun ? Date.parse(n.lastRun) : null)) + '</td><td class="nw">' + esc(ago(n.fetched)) + '</td>'
+            + '<td class="n">' + count + '</td><td>' + esc(n.by) + '</td><td class="nw">' + acts + '</td></tr>';
+    });
+    document.getElementById('list').innerHTML = h + '</tbody></table>' + NOTE();
+}
+function NOTE() {
+    return '<p class="note muted small">Na svakom računalu zakazani zadatak (kao SYSTEM) svakih nekoliko minuta čita povijest preglednika Chrome, Edge i Firefox svih Windows korisnika i, ako je odabrano, DNS upite Windowsa. '
+        + 'Podaci čekaju na računalu dok ih server ne preuzme (kad je računalo online). Na kraju razdoblja zadatak se sam briše. Na serveru se podaci čuvaju ' + cfg.keepDays + ' dana, a zatim se automatski brišu. '
+        + 'Svaki pregled podataka zapisuje se u događaje uređaja. Stranice otvorene u privatnom (incognito) prozoru ne ostaju u povijesti preglednika; njihove domene vide se samo u DNS upitima.</p>';
+}
+
+function act(i, what) {
+    var n = list[i];
+    if (what === 'stop' && !confirm('Zaustaviti praćenje na računalu ' + n.name + '? Podaci prikupljeni do sada ostaju.')) return;
+    if (what === 'delete' && !confirm('Obrisati sve podatke o posjećenim stranicama za računalo ' + n.name + '? Praćenje se zaustavlja, a podaci se brišu na serveru i na računalu. Ovo se ne može poništiti.')) return;
+    post({ api: what, id: n.id }).then(function (d) {
+        if (d.error) alert(d.error);
+        loadList();
+    });
+}
+function showNode(i) { document.getElementById('fNode').value = list[i].id; domain = ''; tab('visits'); }
+
+// ------------------------------------------------------------------ new monitoring
+
+function showForm(on) {
+    document.getElementById('form').hidden = !on;
+    if (!on) return;
+    document.getElementById('formMsg').textContent = '';
+    var now = Date.now();
+    document.getElementById('from').value = localValue(now);
+    document.getElementById('until').value = localValue(now + 7 * 86400000);
+    document.getElementById('interval').innerHTML = (cfg.intervals || [15]).map(function (m) { return '<option value="' + m + '"' + (m == 15 ? ' selected' : '') + '>svakih ' + (m < 60 ? m + ' min' : (m / 60) + ' h') + '</option>'; }).join('');
+    document.getElementById('formNote').textContent = 'Najdulje ' + cfg.maxDays + ' dana. Početak može biti i do ' + cfg.maxPastDays + ' dana unatrag: tada se iz povijesti preglednika čitaju i posjete od tog trenutka (DNS upiti tek od pokretanja).';
+    loadPcs();
+}
+function loadPcs() {
+    get('api=nodes').then(function (d) {
+        pcs = d.nodes || [];
+        var g = {}, h = '<option value="*">Sve grupe</option>';
+        pcs.forEach(function (p) { if (!g[p.meshid]) { g[p.meshid] = 1; h += '<option value="' + esc(p.meshid) + '">' + esc(p.mesh) + '</option>'; } });
+        document.getElementById('grp').innerHTML = h;
+        renderPcs();
+    });
+}
+// search: case and Croatian diacritics do not matter
+function fold(x) { return String(x || '').toLowerCase().replace(/[čć]/g, 'c').replace(/š/g, 's').replace(/ž/g, 'z').replace(/đ/g, 'd'); }
+function shownPcs() {
+    var g = document.getElementById('grp').value, q = fold(document.getElementById('pcSearch').value).trim();
+    return pcs.filter(function (p) { return (g == '*' || p.meshid == g) && (!q || fold(p.name).indexOf(q) >= 0); });
+}
+function renderPcs() {
+    var h = '';
+    shownPcs().forEach(function (p) {
+        h += '<label title="' + esc(p.mesh) + (p.active ? ' – već se prati (novo razdoblje zamijenit će staro)' : '') + '"><input type="checkbox" class="form-check-input" data-id="' + esc(p.id) + '" ' + (checked[p.id] ? 'checked ' : '') + 'onchange="pickPc(this)" /> <span class="dot ' + (p.online ? 'on' : 'off') + '">●</span>' + esc(p.name) + (p.active ? ' <span class="muted small">(prati se)</span>' : '') + '</label>';
+    });
+    document.getElementById('pcs').innerHTML = h || (pcs.length ? 'Nijedno računalo ne odgovara pretrazi.' : 'Nema Windows računala na kojima smijete pokretati naredbe.');
+    document.getElementById('pcs').className = h ? '' : 'muted';
+    picked();
+}
+// (not inline "checked[...] = ...": inside an onchange attribute "checked" is the checkbox's own property)
+function pickPc(el) { checked[el.getAttribute('data-id')] = el.checked; picked(); }
+function checkAll(v) { shownPcs().forEach(function (p) { checked[p.id] = v; }); renderPcs(); }
+function selectedPcs() { return pcs.filter(function (p) { return checked[p.id]; }); }
+function picked() { var n = selectedPcs().length; document.getElementById('picked').textContent = n ? 'odabrano: ' + n : ''; }
+
+function startMonitoring() {
+    var sel = selectedPcs(), msg = document.getElementById('formMsg');
+    if (sel.length === 0) { msg.className = 'err'; msg.textContent = 'Odaberite barem jedno računalo.'; return; }
+    var from = fromLocal(document.getElementById('from').value), until = fromLocal(document.getElementById('until').value);
+    if (!until) { msg.className = 'err'; msg.textContent = 'Upišite kraj razdoblja.'; return; }
+    var btn = document.getElementById('startBtn');
+    btn.disabled = true; msg.className = 'muted'; msg.textContent = 'Pokrećem...';
+    post({ api: 'start', nodeids: sel.map(function (p) { return p.id; }).join(','), from: from, until: until, interval: document.getElementById('interval').value, dns: document.getElementById('dns').checked ? '1' : '0' }).then(function (d) {
+        btn.disabled = false;
+        if (d.error) { msg.className = 'err'; msg.textContent = d.error; return; }
+        var t = [];
+        if (d.started) t.push('pokrenuto na ' + d.started);
+        if (d.queued) t.push(d.queued + ' čeka da se računalo spoji');
+        msg.className = d.errors && d.errors.length ? 'warn' : 'ok';
+        msg.textContent = t.join(', ') + (d.errors && d.errors.length ? (t.length ? '; ' : '') + d.errors.join('; ') : '');
+        checked = {};
+        if (!(d.errors && d.errors.length)) setTimeout(function () { showForm(false); }, 1500);
+        loadList();
+    }).catch(function (e) { btn.disabled = false; msg.className = 'err'; msg.textContent = 'Greška: ' + e; });
+}
+
+// ------------------------------------------------------------------ visits, domains, DNS queries
+
+function fillNodeFilter() {
+    var sel = document.getElementById('fNode'), v = sel.value || 'all';
+    var h = '<option value="all">Sva praćena računala</option>';
+    list.forEach(function (n) { h += '<option value="' + esc(n.id) + '">' + esc(n.name) + (n.mesh ? ' (' + esc(n.mesh) + ')' : '') + '</option>'; });
+    sel.innerHTML = h;
+    sel.value = list.some(function (n) { return n.id === v; }) ? v : 'all';
+}
+function params(kind) {
+    var p = { api: 'data', kind: kind, ids: document.getElementById('fNode').value || 'all', q: document.getElementById('fQ').value.trim() };
+    var f = fromLocal(document.getElementById('fFrom').value), t = fromLocal(document.getElementById('fTo').value);
+    if (f) p.from = f;
+    if (t) p.to = t;
+    if (kind !== 'dns') { p.user = document.getElementById('fUser').value; p.br = document.getElementById('fBr').value; }
+    if (domain) p.domain = domain;
+    return p;
+}
+function later() { clearTimeout(typing); typing = setTimeout(loadData, 350); }
+function setDomain(d) {
+    domain = d || '';
+    document.getElementById('fDomain').innerHTML = domain ? '<span class="chip">domena: ' + esc(domain) + ' <a title="Sve domene" onclick="setDomain(\'\')">×</a></span>' : '';
+    loadData();
+}
+function pickDomain(el) { domain = ''; setDomainTab(el.getAttribute('data-d')); }
+function setDomainTab(d) { domain = d; document.getElementById('fDomain').innerHTML = '<span class="chip">domena: ' + esc(d) + ' <a title="Sve domene" onclick="setDomain(\'\')">×</a></span>'; tab('visits'); }
+
+var seq = 0;
+function loadData() {
+    if (current === 'pcs') return;
+    var kind = current, my = ++seq, out = document.getElementById('data');
+    if (list.length === 0 && !cfg.nodes) { loadList().then(function () { if (current !== 'pcs') loadData(); }); return; }
+    out.innerHTML = '<p class="note muted">Učitavam...</p>';
+    get(new URLSearchParams(params(kind)).toString()).then(function (d) {
+        if (my !== seq) return;        // a newer request was made meanwhile
+        if (d.error) { out.innerHTML = '<p class="note err">' + esc(d.error) + '</p>'; return; }
+        fillUsers(d.users || []);
+        var info = (d.total > d.shown ? 'prikazano prvih ' + d.shown + ' od ' + d.total : 'ukupno ' + d.total);
+        document.getElementById('dataInfo').textContent = info + (kind === 'visits' ? ' posjeta' : kind === 'domains' ? ' domena' : ' zapisa');
+        if (d.total === 0) {
+            out.innerHTML = '<p class="note muted">' + (list.length ? 'Nema podataka za odabrane filtre.' : 'Još se ne prati nijedno računalo.') + '</p>';
+            return;
+        }
+        var q = document.getElementById('fQ').value.trim().toLowerCase();
+        if (kind === 'domains') out.innerHTML = domainsTable(d, q);
+        else if (kind === 'dns') out.innerHTML = dnsTable(d, q);
+        else out.innerHTML = visitsTable(d, q);
+        if (d.total > d.shown) out.innerHTML += '<p class="note muted">Prikazano je prvih ' + d.shown + ' – suzite filtre ili preuzmite CSV (ima sve).</p>';
+    }).catch(function (e) { if (my === seq) out.innerHTML = '<p class="note err">Greška: ' + esc(e) + '</p>'; });
+}
+function fillUsers(users) {
+    var sel = document.getElementById('fUser'), v = sel.value;
+    var h = '<option value="">Svi korisnici</option>';
+    users.forEach(function (u) { h += '<option value="' + esc(u) + '">' + esc(u) + '</option>'; });
+    if (v && users.indexOf(v) < 0) h += '<option value="' + esc(v) + '">' + esc(v) + '</option>';
+    sel.innerHTML = h;
+    sel.value = v;
+}
+// the search words highlighted
+function hl(s, q) {
+    s = String(s == null ? '' : s);
+    var words = q.split(/\s+/).filter(function (w) { return w; });
+    if (!words.length) return esc(s);
+    var low = s.toLowerCase(), marks = [];
+    words.forEach(function (w) { var at = low.indexOf(w); if (at >= 0) marks.push([at, at + w.length]); });
+    if (!marks.length) return esc(s);
+    marks.sort(function (a, b) { return a[0] - b[0]; });
+    var h = '', pos = 0;
+    marks.forEach(function (m) { if (m[0] < pos) return; h += esc(s.substring(pos, m[0])) + '<mark>' + esc(s.substring(m[0], m[1])) + '</mark>'; pos = m[1]; });
+    return h + esc(s.substring(pos));
+}
+function visitsTable(d, q) {
+    var many = d.nodes.length > 1;
+    var h = '<table class="list' + bs() + '"><thead><tr><th class="nw">Vrijeme</th>' + (many ? '<th>Računalo</th>' : '') + '<th>Korisnik</th><th>Preglednik</th><th>Domena</th><th>Naslov</th><th>Adresa</th></tr></thead><tbody>';
+    d.visits.forEach(function (v) {
+        h += '<tr><td class="nw">' + esc(when(v.t)) + '</td>' + (many ? '<td class="nw">' + esc(d.nodes[v.k]) + '</td>' : '') + '<td class="nw">' + esc(v.user) + '</td><td class="nw" title="Profil: ' + esc(v.prof) + '">' + esc(BR[v.br] || v.br) + '</td>'
+            + '<td class="nw"><a href="#" data-d="' + esc(v.d) + '" onclick="pickDomain(this); return false" title="Samo ova domena">' + esc(v.d) + '</a></td><td class="title">' + hl(v.title, q) + '</td><td class="url"><a href="' + esc(/^https?:/i.test(v.url) ? v.url : '#') + '" target="_blank" rel="noopener noreferrer">' + hl(v.url, q) + '</a></td></tr>';
+    });
+    return h + '</tbody></table>';
+}
+function domainsTable(d, q) {
+    var h = '<table class="list' + bs() + '"><thead><tr><th>Domena</th><th class="n" title="Posjete iz povijesti preglednika">Posjeta</th><th class="n" title="Upiti iz DNS zapisnika Windowsa">DNS upita</th><th>Računala</th><th>Korisnici</th><th class="nw">Prvi put</th><th class="nw">Zadnji put</th></tr></thead><tbody>';
+    d.domains.forEach(function (x) {
+        h += '<tr><td class="nw">' + (x.visits ? '<a href="#" data-d="' + esc(x.d) + '" onclick="pickDomain(this); return false" title="Posjete ove domene">' + hl(x.d, q) + '</a>' : hl(x.d, q)) + '</td><td class="n">' + (x.visits || '') + '</td><td class="n">' + (x.dns || '') + '</td>'
+            + '<td>' + esc(x.nodes.map(function (k) { return d.nodes[k]; }).join(', ')) + '</td><td>' + esc(x.users.join(', ')) + '</td><td class="nw">' + esc(when(x.first)) + '</td><td class="nw">' + esc(when(x.last)) + '</td></tr>';
+    });
+    return h + '</tbody></table>';
+}
+function dnsTable(d, q) {
+    var many = d.nodes.length > 1;
+    var h = '<table class="list' + bs() + '"><thead><tr><th class="nw">Zadnji upit</th><th class="nw">Prvi upit</th>' + (many ? '<th>Računalo</th>' : '') + '<th>Domena</th><th class="n">Upita</th><th>Program</th></tr></thead><tbody>';
+    d.dns.forEach(function (r) {
+        h += '<tr><td class="nw">' + esc(when(r.t)) + '</td><td class="nw">' + esc(when(r.first)) + '</td>' + (many ? '<td class="nw">' + esc(d.nodes[r.k]) + '</td>' : '') + '<td>' + hl(r.d, q) + '</td><td class="n">' + r.n + '</td><td>' + hl(r.proc, q) + '</td></tr>';
+    });
+    return h + '</tbody></table>';
+}
+function downloadCsv() {
+    var p = params(current);
+    p.api = 'csv';
+    var a = document.createElement('a');
+    a.href = BASE + '&' + new URLSearchParams(p).toString();
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+// Inside MeshCentral (iframe) the panel already shows the title
+try { if (window.top !== window) document.body.classList.add('framed'); } catch (ex) { }
+var first = 'pcs';
+try { first = sessionStorage.getItem('meshmasterwebTab') || 'pcs'; } catch (ex) { }
+if (['pcs', 'visits', 'domains', 'dns'].indexOf(first) < 0) first = 'pcs';
+loadList().then(function () { if (first !== 'pcs') tab(first); });
+</script>
+</body>
+</html>

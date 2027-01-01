@@ -1,0 +1,10 @@
+{
+  "name": "meshcentral-meshmasterweb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MeshCentral plugin: praćenje posjećenih web stranica na odabranim Windows računalima",
+  "scripts": {
+    "test": "node --test test/webhistory.test.js test/collector.test.js"
+  },
+  "license": "Apache-2.0"
+}
